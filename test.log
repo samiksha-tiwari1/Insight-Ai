@@ -1,0 +1,4 @@
+Multiple failed login attempts from same IP.
+CPU spike observed.
+Memory stable.
+Retries happening every 10 seconds.

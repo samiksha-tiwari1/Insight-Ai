@@ -1,0 +1,4 @@
+Database response time increased from 40ms to 900ms.
+No spike in CPU usage.
+Memory usage slowly rising over 15 minutes.
+Multiple timeout errors from API service.

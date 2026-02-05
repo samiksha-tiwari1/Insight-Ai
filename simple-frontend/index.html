@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>InsightAI</title>
+
+  <!-- Make page responsive on all devices -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+<div class="container">
+
+  <!-- Theme toggle button -->
+  <div class="topbar">
+    <div id="themeToggle" onclick="toggleTheme()"></div>
+  </div>
+
+  <h1>InsightAI</h1>
+
+  <!-- ===================== INPUT SECTION ===================== -->
+  <div class="card">
+
+  <!-- Mode Chips -->
+   <select id="mode">
+    <option value="incident">Incident Report</option>
+    <option value="summary">Summarize</option>
+    <option value="rootcause">Find Root Cause</option>
+    <option value="clean">Clean Logs</option>
+    <option value="bullets">Bullet Points</option>
+    </select>
+
+  <br><br>
+
+  <!-- ChatGPT Style Unified Input -->
+  <div id="dropZone" style="
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 18px;
+    background: var(--card);
+    cursor: pointer;
+  ">
+  <textarea id="input" rows="6"
+    placeholder="Paste, type, or drag & drop file here..."
+    style="
+      border:none;
+      width:100%;
+      outline:none;
+      resize:none;
+      background:transparent;
+      color: var(--text);
+      font-family: monospace;
+     "></textarea>
+  </div>
+
+  <div id="fileStatus" style="font-size:13px; opacity:0.7; margin-top:8px;">
+    No file selected
+  </div>
+
+   <input type="file" id="fileInput" style="display:none;" />
+
+  <br><br>
+  
+  <div class="actions">
+   <button onclick="document.getElementById('fileInput').click()">Upload File</button>
+   <button id="analyzeBtn" onclick="analyze()">Analyze</button>
+   <button onclick="downloadReport()">Download Report</button>
+  </div>
+    
+
+  <!-- ===================== RESULT SECTION ===================== -->
+  <div class="card">
+    <h3>Latest Analysis</h3>
+    <button id="copyBtn" onclick="copyReport()" style="display:none;">Copy Report</button>
+    <pre id="result"></pre>
+  </div>
+
+  <!-- ===================== HISTORY SECTION ===================== -->
+  <div class="card">
+    <h3>Analysis History</h3>
+    <button onclick="clearHistory()">Clear History</button>
+    <div id="history"></div>
+  </div>
+
+</div>
+
+<script>
+  /* =========================================================
+     LOAD PREVIOUS HISTORY FROM BROWSER STORAGE
+  ========================================================= */
+  function buildPrompt(mode, data) {
+  if (mode === "incident") {
+    return `
+    You are a professional system analyst.
+
+    Write an incident report in this format:
+
+    Summary:
+    Reason:
+    Important Observations:
+    Suggested Action:
+
+    System Data:
+   ${data}
+   `;
+   }
+
+    if (mode === "summary") {
+    return `Summarize the following clearly:\n${data}`;
+   }
+
+    if (mode === "rootcause") {
+    return `Analyze this data and explain the root cause of the issue:\n${data}`;
+   }
+
+    if (mode === "clean") {
+    return `Clean this log data by removing noise and keeping only important lines:\n${data}`;
+   }
+
+    if (mode === "bullets") {
+    return `Convert this into concise bullet points:\n${data}`;
+   }
+ }
+  /* =========================================================
+     MAIN ANALYZE FUNCTION
+     1. Takes textarea or file input
+     2. Sends to backend
+     3. Shows result
+     4. Adds to history (collapsible)
+     5. Saves history
+  ========================================================= */
+  async function analyze() {
+    const resultBox = document.getElementById("result");
+    const historyBox = document.getElementById("history");
+    const copyBtn = document.getElementById("copyBtn");
+
+    resultBox.innerText = "Analyzing... Please wait.";
+
+    let inputText = document.getElementById("input").value;
+
+    if (uploadedFile) {
+    inputText = await uploadedFile.text();
+   } 
+
+    const mode = document.getElementById("mode").value;
+    const prompt = buildPrompt(mode, inputText);
+
+    const res = await fetch("http://localhost:3001/analyze", {
+     method: "POST",
+     headers: {"Content-Type": "application/json"},
+     body: JSON.stringify({ data: prompt })
+   });
+
+    const data = await res.json();
+     resultBox.innerText = data.result;
+     copyBtn.style.display = "inline-block";
+     createHistoryItem(data.result);
+     // ===== Reset uploaded file UI after analysis =====
+     uploadedFile = null;
+     fileStatus.innerText = "No file selected";
+     fileInput.value = "";
+
+  }
+
+   /* ================= CHATGPT STYLE HISTORY ================= */
+
+  window.onload = () => {
+    const saved = JSON.parse(localStorage.getItem("insight_history")) || [];
+       saved.forEach(item => {
+       createHistoryItem(item.text, false, item.time);
+    });
+  };
+
+  // =========================================================
+  // Generate a smart title from the report text
+  // =========================================================
+  function generateTitle(text) {
+  // Take first 12 words from summary as title
+    const words = text
+     .replace(/\n/g, " ")
+     .split(" ")
+     .filter(w => w.trim() !== "");
+
+     return words.slice(0, 12).join(" ") + "...";
+}
+  
+  // =========================================================
+  // History
+  // =========================================================
+  function createHistoryItem(text, save = true, time = null) {
+    const historyBox = document.getElementById("history");
+
+    const entry = document.createElement("div");
+     entry.style.padding = "10px 0";
+     entry.style.background = "var(--card)";
+     entry.style.border = "1px solid var(--border)";
+     entry.style.borderRadius = "8px";
+     entry.style.padding = "10px 12px";
+     entry.style.marginBottom = "10px";
+     entry.style.transition = "all 0.15s ease";
+     entry.onmouseover = () => entry.style.boxShadow = "0 2px 8px rgba(0,0,0,0.08)";
+     entry.onmouseout = () => entry.style.boxShadow = "none";
+
+     // Extract title
+    const titleText = generateTitle(text);
+
+     // Timestamp
+    const timestamp = time || new Date().toLocaleString();
+
+    const title = document.createElement("div");
+     title.innerText = titleText;
+     title.style.fontWeight = "bold";
+     title.style.cursor = "pointer";
+     title.style.padding = "6px 4px";
+     title.style.borderRadius = "4px";
+     title.style.transition = "background 0.2s ease";
+     title.onmouseover = () => title.style.background = "rgba(44,62,80,0.08)";
+     title.onmouseout = () => title.style.background = "transparent";
+
+    const timeEl = document.createElement("div");
+     timeEl.innerText = timestamp;
+     timeEl.style.fontSize = "12px";
+     timeEl.style.opacity = "0.6";
+     timeEl.style.marginTop = "2px";
+
+    const full = document.createElement("pre");
+     full.innerText = text;
+     full.style.display = "none";
+     full.style.marginTop = "8px";
+
+     title.onclick = () => {
+      full.style.display = full.style.display === "none" ? "block" : "none";
+    };
+
+     entry.appendChild(title);
+     entry.appendChild(timeEl);
+     entry.appendChild(full);
+     historyBox.prepend(entry);
+
+     // Save text + time
+    if (save) {
+    const existing = JSON.parse(localStorage.getItem("insight_history")) || [];
+    existing.unshift({ text, time: timestamp });
+    localStorage.setItem("insight_history", JSON.stringify(existing));
+    }
+  } 
+
+  // =========================================================
+  // CLEAR HISTORY FROM UI + STORAGE (JSON based)
+  // =========================================================
+    function clearHistory() {
+  // Clear UI
+      document.getElementById("history").innerHTML = "";
+
+  // Clear saved JSON history
+      localStorage.removeItem("insight_history");
+  }
+
+
+  /* =========================================================
+     COPY REPORT TO CLIPBOARD
+  ========================================================= */
+  function copyReport() {
+    const text = document.getElementById("result").innerText;
+    navigator.clipboard.writeText(text);
+  }
+
+  /* =========================================================
+     DOWNLOAD REPORT AS TEXT FILE
+  ========================================================= */
+  function downloadReport() {
+    const text = document.getElementById("result").innerText;
+    const blob = new Blob([text], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "InsightAI_Report.txt";
+    a.click();
+  }
+
+  /* =========================================================
+     TOGGLE DARK / LIGHT MODE
+  ========================================================= */
+  function toggleTheme() {
+    document.body.classList.toggle("dark");
+  }
+
+  /* =========================================================
+     DRAG & DROP FILE SUPPORT
+  ========================================================= */
+  
+
+    const dropZone = document.getElementById("dropZone");
+    const fileInput = document.getElementById("fileInput");
+
+    let uploadedFile = null;
+
+  // Click anywhere in the box → open file picker
+      dropZone.addEventListener("click", () => {
+      fileInput.click();
+   });
+
+  // Store selected file (do NOT paste content)
+      fileInput.addEventListener("change", (e) => {
+      uploadedFile = e.target.files[0];
+   });
+
+  // When file selected
+      fileInput.addEventListener("change", (e) => {
+      uploadedFile = e.target.files[0];
+
+      if (uploadedFile) {
+      fileStatus.innerText = "File selected: " + uploadedFile.name;
+      }
+   });
+
+  // Drag over styling
+     dropZone.addEventListener("dragover", (e) => {
+     e.preventDefault();
+     dropZone.classList.add("dragover");
+   });
+
+     dropZone.addEventListener("dragleave", () => {
+     dropZone.classList.remove("dragover");
+   });
+
+  // Drop file → store it only
+     dropZone.addEventListener("drop", (e) => {
+     e.preventDefault();
+     dropZone.classList.remove("dragover");
+     uploadedFile = e.dataTransfer.files[0];
+   });
+
+</script>
+</body>
+</html> 

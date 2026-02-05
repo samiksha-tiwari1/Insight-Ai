@@ -1,0 +1,25 @@
+# ================================
+# InsightAI System Requirements
+# ================================
+
+# Runtime
+Node.js >= 18
+
+# Package Manager
+npm
+
+# Local LLM Runtime
+Ollama >= 0.1
+
+# Required Ollama Model (choose one)
+qwen2:1.5b
+# or
+llama3
+
+# Node Dependencies (installed via npm)
+express
+cors
+axios
+
+# Browser
+Any modern browser (Chrome / Edge / Firefox)
