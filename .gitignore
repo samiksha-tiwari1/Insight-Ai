@@ -1,0 +1,29 @@
+# ================== Node ==================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ================== Environment ==================
+.env
+
+# ================== OS Files ==================
+.DS_Store
+Thumbs.db
+
+# ================== Logs ==================
+logs
+*.log
+
+# ================== Editor ==================
+.vscode/
+.idea/
+
+# ================== Python (if used later) ==================
+venv/
+__pycache__/
+*.pyc
+
+# ================== Misc ==================
+dist/
+build/
